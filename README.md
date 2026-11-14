@@ -9,18 +9,7 @@
 [![Mypy Strict](https://img.shields.io/badge/Mypy-Strict-blue?style=for-the-badge)](https://mypy-lang.org/)
 [![Tests](https://img.shields.io/badge/Pytest-30%20Passed-success?style=for-the-badge&logo=pytest&logoColor=white)](https://docs.pytest.org/)
 
-> **An end-to-end AI & Data Engineering platform to discover, segment, and semantically search centuries of historical newspaper illustrations in natural language (French, English, Vietnamese).**
-
----
-
-## Visual Demo
-
-<p align="center">
-  <img src="docs/images/demo_home.png" alt="GallicaLens Home Page" width="48%">
-  <img src="docs/images/demo_search.png" alt="GallicaLens Multimodal Search Results" width="48%">
-</p>
-
-*Left: GallicaLens search portal with multilingual chips and live status. Right: Sub-40ms semantic search retrieving 1914 WWI illustrations from natural language text.*
+> **An end-to-end AI & Data Engineering platform to discover, segment, and semantically search centuries of historical newspaper illustrations in natural language.**
 
 ---
 
