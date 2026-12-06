@@ -33,6 +33,7 @@ data/processed/*
 *.onnx
 
 # Vector Database
+data/chroma/
 chroma_db/
 .chroma/
 

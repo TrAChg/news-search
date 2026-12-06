@@ -34,8 +34,8 @@ def parse_crop_metadata(crop_path: Path) -> dict[str, str | int]:
 
 
 def index_all_crops(
-    processed_dir: Path = Path("data/processed"),
-    chroma_dir: Path = Path("data/chroma"),
+    processed_dir: Path = PROJECT_ROOT / "data" / "processed",
+    chroma_dir: Path = PROJECT_ROOT / "data" / "chroma",
 ) -> int:
     """Read all crop images, compute CLIP embeddings, and store them into ChromaDB."""
     crop_files = sorted(

@@ -1,11 +1,13 @@
 """Unit and integration tests for FastAPI search endpoints."""
 
+import warnings
 from collections.abc import Generator
 
 import pytest
 from fastapi.testclient import TestClient
 
-from src.api.app import app
+from src.api.app import app, create_app
+from src.api.routes import calibrate_similarity
 
 
 @pytest.fixture(scope="module")
@@ -68,3 +70,27 @@ def test_search_missing_query_validation(client: TestClient) -> None:
     """Verify searching without query parameter returns 422 Unprocessable Entity."""
     response = client.get("/api/search")
     assert response.status_code == 422
+
+
+def test_search_whitespace_query_validation(client: TestClient) -> None:
+    """Verify searching with whitespace-only query returns 422 Unprocessable Entity."""
+    response = client.get("/api/search", params={"q": "   "})
+    assert response.status_code == 422
+
+
+def test_calibrate_similarity_invalid_bounds() -> None:
+    """Verify calibrate_similarity rejects invalid calibration bounds."""
+    with pytest.raises(ValueError, match="s_max must be strictly greater than s_min"):
+        calibrate_similarity(0.25, s_min=0.30, s_max=0.20)
+
+
+def test_create_app_lifespan_emits_no_deprecation_warning() -> None:
+    """Verify create_app configures lifespan without Starlette deprecation warnings."""
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        create_app()
+
+    deprecation_messages = [
+        str(w.message) for w in caught if "lifespan" in str(w.message).lower()
+    ]
+    assert deprecation_messages == []

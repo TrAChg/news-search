@@ -14,28 +14,32 @@ class MultimodalEmbedder:
     def __init__(
         self,
         text_model_name: str = "sentence-transformers/clip-ViT-B-32-multilingual-v1",
-        img_model_name: str = "clip-ViT-B-32",
+        img_model_name: str = "sentence-transformers/clip-ViT-B-32",
     ) -> None:
         self.text_model = SentenceTransformer(text_model_name)
         self.img_model = SentenceTransformer(img_model_name)
 
     def embed_text(self, text: str) -> list[float]:
-        """Embedder text to a list[float]"""
-        embedding = self.text_model.encode(text, convert_to_numpy=True)
+        """Embed text into an L2-normalized vector."""
+        embedding = self.text_model.encode(
+            text, convert_to_numpy=True, normalize_embeddings=True
+        )
         return cast(list[float], embedding.tolist())
 
     def embed_image(self, image_input: Path | str | Image.Image) -> list[float]:
-        """Embedder img to list[float]"""
+        """Embed an image into an L2-normalized vector."""
         image: Image.Image
         if isinstance(image_input, (str, Path)):
-            image = Image.open(image_input)
+            with Image.open(image_input) as img:
+                image = img.convert("RGB")
         else:
-            image = image_input
+            image = (
+                image_input.convert("RGB") if image_input.mode != "RGB" else image_input
+            )
 
-        if image.mode != "RGB":
-            image = image.convert("RGB")
-
-        embedding = self.img_model.encode(image, convert_to_numpy=True)
+        embedding = self.img_model.encode(
+            image, convert_to_numpy=True, normalize_embeddings=True
+        )
         return cast(list[float], embedding.tolist())
 
     @staticmethod

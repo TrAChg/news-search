@@ -42,6 +42,8 @@ class VectorStore:
         metadatas: Sequence[Mapping[str, Any]],
     ) -> None:
         """Add multiple illustrations in a single batch operation."""
+        if not ids:
+            return
         self.collection.add(
             ids=list(ids),
             embeddings=cast(Any, embeddings),
@@ -54,6 +56,9 @@ class VectorStore:
         top_k: int = 5,
     ) -> list[dict[str, Any]]:
         """Find the top_k most similar illustrations to the query embedding."""
+        if top_k <= 0:
+            return []
+
         total_items = self.count()
         if total_items == 0:
             return []
@@ -87,13 +92,13 @@ class VectorStore:
         for i in range(len(ids)):
             item_id = ids[i]
             dist = float(distances[i]) if i < len(distances) else 0.0
-            meta = metadatas[i] if i < len(metadatas) else {}
+            meta = (metadatas[i] if i < len(metadatas) else None) or {}
 
             formatted_results.append(
                 {
                     "id": item_id,
                     "distance": dist,
-                    "similarity": round(1.0 - dist, 4),
+                    "similarity": 1.0 - dist,
                     "metadata": meta,
                 }
             )
@@ -108,7 +113,7 @@ class VectorStore:
             return None
 
         raw_metas = result.get("metadatas")
-        meta = raw_metas[0] if raw_metas is not None and len(raw_metas) > 0 else {}
+        meta = (raw_metas[0] if raw_metas else None) or {}
         return {"id": raw_ids[0], "metadata": meta}
 
     def delete(self, illustration_id: str) -> None:

@@ -58,9 +58,14 @@ def test_search_newspaper_parses_xml(client: GallicaClient) -> None:
 
     with patch(
         "src.data_collection.gallica_client.requests.get", return_value=mock_response
-    ):
+    ) as mock_get:
         results = client.search_newspaper("Le Miroir", 1914, max_records=1)
 
+    called_params = mock_get.call_args.kwargs["params"]
+    assert called_params["query"] == (
+        'dc.type all "fascicule" and dc.title all "Le Miroir" and '
+        'gallicapublication_date >= "1914" and gallicapublication_date <= "1914"'
+    )
     assert len(results) == 1
     assert results[0]["title"] == "Le Miroir : entierement illustre"
     assert results[0]["date"] == "1914-08-09"
@@ -85,3 +90,61 @@ def test_download_page_img(client: GallicaClient, tmp_path: Path) -> None:
 
     assert out.exists()
     assert out.read_bytes() == b"fake_jpeg_header_fake_pixel_data"
+
+
+def test_download_page_img_cleans_up_partial_file_on_error(
+    client: GallicaClient, tmp_path: Path
+) -> None:
+    """Verify failed mid-stream downloads do not leave corrupted files on disk."""
+
+    def failing_stream(chunk_size: int = 8192) -> object:
+        yield b"partial_bytes"
+        raise ConnectionError("stream interrupted")
+
+    mock_response = MagicMock()
+    mock_response.iter_content.side_effect = failing_stream
+    mock_response.status_code = 200
+
+    target_file = tmp_path / "raw" / "broken_page.jpg"
+
+    with patch(
+        "src.data_collection.gallica_client.requests.get", return_value=mock_response
+    ):
+        with pytest.raises(ConnectionError, match="stream interrupted"):
+            client.download_page_img(
+                "http://fake-iiif-url.jpg",
+                target_file,
+                max_retries=1,
+                retry_delay=0.0,
+            )
+
+    assert not target_file.exists()
+    assert not target_file.with_suffix(".jpg.part").exists()
+
+
+def test_list_periodical_issues_parses_xml(client: GallicaClient) -> None:
+    """Verify Gallica Issues API XML parsing extracts full ARK IDs and dates."""
+    mock_xml = b"""<?xml version="1.0" encoding="UTF-8"?>
+    <issues>
+        <issue ark="bpt6k717093t">04 janvier 1914</issue>
+        <issue ark="ark:/12148/bpt6k7170946">11 janvier 1914</issue>
+    </issues>
+    """
+
+    mock_response = MagicMock()
+    mock_response.content = mock_xml
+    mock_response.status_code = 200
+
+    with patch(
+        "src.data_collection.gallica_client.requests.get", return_value=mock_response
+    ) as mock_get:
+        issues = client.list_periodical_issues("ark:/12148/cb32836564q/date", 1914)
+
+    assert mock_get.call_args.kwargs["params"] == {
+        "ark": "ark:/12148/cb32836564q/date",
+        "date": "1914",
+    }
+    assert issues == [
+        {"ark_id": "ark:/12148/bpt6k717093t", "date": "04 janvier 1914"},
+        {"ark_id": "ark:/12148/bpt6k7170946", "date": "11 janvier 1914"},
+    ]

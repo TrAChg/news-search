@@ -148,6 +148,8 @@ class LayoutDetector:
         image = self._load_image(image_input)
         h, w = image.shape[:2]
         page_area = h * w
+        if page_area == 0:
+            return []
 
         # Convert to grayscale
         if len(image.shape) == 3:
@@ -206,8 +208,10 @@ class LayoutDetector:
         # Sort candidates by area descending (largest first)
         candidates.sort(key=lambda c: c.area, reverse=True)
 
-        # Suppress nested / highly overlapping child candidates
+        # Validate content before suppressing nested boxes so invalid outer
+        # regions (e.g. frames or text wrappers) never hide valid inner photos.
         accepted: list[_CandidateBox] = []
+        illustrations: list[ExtractedIllustration] = []
         for cand in candidates:
             is_contained = False
             for acc in accepted:
@@ -220,12 +224,9 @@ class LayoutDetector:
                     if (inter_area / float(cand.area)) > 0.70:
                         is_contained = True
                         break
-            if not is_contained:
-                accepted.append(cand)
+            if is_contained:
+                continue
 
-        # Build ExtractedIllustration with safety padding and content validation
-        illustrations: list[ExtractedIllustration] = []
-        for cand in accepted:
             pad_x = int(cand.w * self.padding_ratio)
             pad_y = int(cand.h * self.padding_ratio)
             x_min = max(0, cand.x - pad_x)
@@ -237,11 +238,18 @@ class LayoutDetector:
             if not self.is_valid_illustration(crop):
                 continue
 
+            accepted.append(cand)
+            padded_w = x_max - x_min
+            padded_h = y_max - y_min
             illustrations.append(
                 ExtractedIllustration(
-                    bbox=(x_min, y_min, x_max - x_min, y_max - y_min),
-                    area=(x_max - x_min) * (y_max - y_min),
-                    aspect_ratio=cand.aspect_ratio,
+                    bbox=(x_min, y_min, padded_w, padded_h),
+                    area=padded_w * padded_h,
+                    aspect_ratio=(
+                        padded_w / float(padded_h)
+                        if padded_h > 0
+                        else cand.aspect_ratio
+                    ),
                     confidence=cand.confidence,
                     image_crop=crop,
                 )

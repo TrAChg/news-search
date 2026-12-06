@@ -135,3 +135,16 @@ def test_get_and_delete(temp_vector_store: VectorStore) -> None:
     temp_vector_store.delete("to_delete")
     assert temp_vector_store.count() == 0
     assert temp_vector_store.get("to_delete") is None
+
+
+def test_edge_case_empty_batch_and_zero_top_k(temp_vector_store: VectorStore) -> None:
+    """Verify empty batch inserts and non-positive top_k return gracefully."""
+    temp_vector_store.add_illustrations_batch(ids=[], embeddings=[], metadatas=[])
+    assert temp_vector_store.count() == 0
+
+    temp_vector_store.add_illustration(
+        illustration_id="item_1",
+        embedding=[1.0] + [0.0] * 511,
+        metadata={"page": 1},
+    )
+    assert temp_vector_store.search(query_embedding=[1.0] + [0.0] * 511, top_k=0) == []

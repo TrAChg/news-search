@@ -216,3 +216,28 @@ def test_save_intermediate_stages_exports_image_files(tmp_path: Path) -> None:
         assert file_path.exists()
         assert file_path.stat().st_size > 0
         assert file_path.suffix == ".jpg"
+
+
+def test_invalid_outer_frame_does_not_suppress_inner_illustration() -> None:
+    """An invalid box (<85% page area) must not suppress a valid inner illustration."""
+    page = np.full((1000, 800, 3), 255, dtype=np.uint8)
+
+    # Outer empty box covering ~61% of page (below max_area_ratio=0.85, mostly white)
+    cv2.rectangle(page, (50, 50), (750, 750), (0, 0, 0), 4)
+
+    # Valid midtone photograph nested inside the outer frame (300x300)
+    cv2.rectangle(page, (150, 150), (450, 450), (120, 120, 120), -1)
+
+    detector = LayoutDetector(
+        min_width=150,
+        min_height=150,
+        min_area_ratio=0.03,
+        max_area_ratio=0.85,
+    )
+    illustrations = detector.detect(page)
+
+    assert len(illustrations) == 1
+    bx, by, bw, bh = illustrations[0].bbox
+    assert bx <= 150 and by <= 150
+    assert (bx + bw) >= 450 and (by + bh) >= 450
+    assert bw < 400 and bh < 400

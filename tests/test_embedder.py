@@ -28,7 +28,9 @@ def test_embed_text(mock_embedder: tuple[MultimodalEmbedder, MagicMock]) -> None
 
     result = embedder.embed_text("sample headline")
 
-    mock_model.encode.assert_called_once_with("sample headline", convert_to_numpy=True)
+    mock_model.encode.assert_called_once_with(
+        "sample headline", convert_to_numpy=True, normalize_embeddings=True
+    )
     assert result == pytest.approx([0.1, 0.2, 0.3])
 
 
@@ -47,6 +49,7 @@ def test_embed_image_from_pil(
     assert mock_model.encode.call_count == 1
     encoded_arg = mock_model.encode.call_args[0][0]
     assert encoded_arg.mode == "RGB"
+    assert mock_model.encode.call_args.kwargs["normalize_embeddings"] is True
 
 
 def test_embed_image_from_path(
@@ -65,17 +68,24 @@ def test_embed_image_from_path(
 
     assert result == pytest.approx([0.7, 0.8, 0.9])
     assert mock_model.encode.call_count == 1
+    assert mock_model.encode.call_args.kwargs["normalize_embeddings"] is True
 
 
 def test_compar_text_img() -> None:
-    """Verify the simularity between the same words but with diff languges."""
+    """Verify cross-lingual similarity and unit-norm embeddings."""
+    img_input_path = Path("data/processed/bpt6k717093t_p1_crop_0.jpg")
+    if not img_input_path.exists():
+        pytest.skip(f"Local sample crop not found: {img_input_path}")
+
     embedder = MultimodalEmbedder()
-    img_imput_path = Path("data/processed/bpt6k717093t_p1_crop_0.jpg")
 
     vec_fr = embedder.embed_text("un soldat")
     vec_en = embedder.embed_text("a soldier")
     vec_vn = embedder.embed_text("một chiến binh")
-    vec_img = embedder.embed_image(img_imput_path)
+    vec_img = embedder.embed_image(img_input_path)
+
+    assert np.linalg.norm(vec_en) == pytest.approx(1.0, abs=1e-4)
+    assert np.linalg.norm(vec_img) == pytest.approx(1.0, abs=1e-4)
 
     similarity_fr_en = embedder.compute_similarity(vec_fr, vec_en)
     similarity_vn_en = embedder.compute_similarity(vec_en, vec_vn)

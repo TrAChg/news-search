@@ -1,8 +1,8 @@
 """FastAPI application factory with lifespan model loading and static assets."""
 
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any, cast
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -19,6 +19,7 @@ CHROMA_DIR = BASE_DIR / "data" / "chroma"
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 
+@asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Lifespan context manager: Load models once at startup into memory."""
     print("Initializing MultimodalEmbedder and ChromaDB VectorStore...")
@@ -38,14 +39,14 @@ def create_app() -> FastAPI:
             "French historical newspaper illustrations"
         ),
         version="0.1.0",
-        lifespan=cast(Any, lifespan),
+        lifespan=lifespan,
     )
 
     # Enable CORS for local development flexibility
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],
-        allow_credentials=True,
+        allow_credentials=False,
         allow_methods=["*"],
         allow_headers=["*"],
     )
